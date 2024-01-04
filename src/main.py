@@ -100,17 +100,55 @@ def settings_menu():
     print("Settings Clicked")
     return "main_menu"
 
-# Function to run and display the game world
-def game_world():
-    print("Start New Game Clicked")
-    return "main_menu"
+# The Game World Object
+class GameWorld:
+    def __init__(self):
+        
+        # Set background color
+        window.fill((0, 0, 0))
+
+        # Define grid parameters
+        self.grid_size = 8  # Size of each grid block in pixels
+        self.top_offset = 200  # Top area reserved for material/brush selection
+        rows = (HEIGHT - self.top_offset) // self.grid_size
+        cols = WIDTH // self.grid_size
+
+        # Create a 2D list to store grid positions
+        self.grid = [[{'pos': (col * self.grid_size, self.top_offset + row * self.grid_size), 'color': (0, 0, 70)} for col in range(cols)] for row in range(rows)]
+        
+        for row in self.grid:
+            for cell in row:
+                x, y = cell['pos']
+                pygame.draw.rect(window, cell['color'], (x, y, self.grid_size, self.grid_size))  # Draw grid cell
+                
+    def clicked(self, x, y, button):
+            
+        # Check if the click is within the grid area
+        if self.top_offset <= y < HEIGHT:
+            
+            row = (y - self.top_offset) // self.grid_size
+            col = x // self.grid_size
+
+            # Check if it's a left click
+            if button == 1:
+                self.grid[row][col]['color'] = (128, 128, 128)  # Change color to grey
+
+            # Check if it's a right click
+            elif button == 3:
+                self.grid[row][col]['color'] = (139, 0, 0)  # Change color to dark red
+
+            # Redraw the updated grid
+            for cell in self.grid[row]:
+                x, y = cell['pos']
+                pygame.draw.rect(window, cell['color'], (x, y, self.grid_size, self.grid_size))  # Draw grid cell
 
 # Main Function
 def main():
     splash_screen()
-    current_state = "main_menu"  # Initial game state [main_menu, new_game, load_game, setting_menu, game_world, exit]
+    current_state = "main_menu"  # Initial program state [main_menu, new_game, load_game, setting_menu, game_world, exit]
+    game_state = "stopped"  # Initial game state when the program starts
     
-    while True: # Main game loop
+    while True: # Main loop
         
         returned_state = current_state
         
@@ -127,7 +165,29 @@ def main():
             returned_state = settings_menu()
 
         elif current_state == "game_world":
-            returned_state = game_world()
+            
+            # If the game is just starting and the game world is currently not running
+            if game_state == "stopped":
+                print("Starting new game")
+                objGameWorld = GameWorld()
+                game_state = "running"
+            
+            for event in pygame.event.get():
+            
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    sys.exit()
+                    
+                # Checking for key presses
+                elif event.type == pygame.KEYDOWN:
+                    
+                    if event.key == pygame.K_ESCAPE:
+                        current_state = "main_menu"
+                        game_state = "stopped"
+                
+                # Checking for mouse presses
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+                    objGameWorld.clicked(*(event.pos), event.button)
 
         elif current_state == "exit":
             pygame.quit()
