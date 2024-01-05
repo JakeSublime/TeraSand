@@ -284,10 +284,8 @@ def main():
             mouse_buttons = pygame.mouse.get_pressed()
             if mouse_buttons[0] or mouse_buttons[2]:
                 if mouse_buttons[0]:
-                    print('left mouse button: ', *(pygame.mouse.get_pos()))
                     objGameWorld.clicked(*(pygame.mouse.get_pos()), 1)
                 else:
-                    print('right mouse button: ', *(pygame.mouse.get_pos()))
                     objGameWorld.clicked(*(pygame.mouse.get_pos()), 3)
 
         elif current_state == "exit":
