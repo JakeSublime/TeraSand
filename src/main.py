@@ -24,10 +24,10 @@ menu_images = {
     'main_menu_background_image' : pygame.image.load(os.path.join(images_directory, "main_menu_background_image.png"))
 }
 
-# Create a button class to handle buttons in the menus
+# This button class handles the construction of buttons
 class Button:
     
-    def __init__(self, button_rect, button_text=None, button_text_color=None, button_action=None, button_color=(150, 150, 150)):
+    def __init__(self, button_rect, button_text=None, button_text_color=None, button_action=None, button_color=(150,150,150)):
         self.rect = pygame.Rect(button_rect)
         self.text = button_text
         self.text_color = button_text_color
@@ -44,6 +44,31 @@ class Button:
 
     def handle_click(self):
         return self.action
+
+# This slider class handles the construction of sliders
+class Slider:
+    
+    def __init__(self, slider_rect, slider_min_val=0, slider_max_val=1, slider_initial_value=0, slider_color=(120,120,120), slider_background_color=(25,25,25)):
+        self.rect = pygame.Rect(slider_rect)
+        self.min_val = slider_min_val
+        self.max_val = slider_max_val
+        self.value = slider_initial_value
+        self.slider_color = slider_color
+        self.slider_background_color = slider_background_color
+        
+    def draw(self):
+        pygame.draw.rect(window, self.slider_color, self.rect)
+        percentage = (self.value - self.min_val) / (self.max_val - self.min_val)
+        slider_rect = pygame.Rect(self.rect.x, self.rect.y, int(self.rect.width * percentage), self.rect.height)
+        pygame.draw.rect(window, self.slider_background_color, slider_rect)
+        
+    def handle_click(self, x, y):
+        percentage = (x - self.rect.x) / self.rect.width
+        exact_value = self.min_val + percentage * (self.max_val - self.min_val)
+        rounded_value = round(exact_value)
+        self.value = max(self.min_val, min(self.max_val, rounded_value))  # Ensure the value is within the valid range
+        self.draw()
+        return self.value
 
 # Chooses what menu to display based on button press
 def show_menu(buttons):
@@ -110,6 +135,7 @@ def settings_menu():
 # The Game World Object
 class GameWorld:
     
+    # This is the initialization for the GameWorld, builds all relevant elements
     def __init__(self):
         
         # Set background color
@@ -123,6 +149,7 @@ class GameWorld:
         
         self.selected_item_left = None
         self.selected_item_right = None
+        self.brush_size = 0
         
         # This is to keep track of game time, to perform certain actions based on time passed
         self.ticks = 0
@@ -157,15 +184,27 @@ class GameWorld:
             for i, thing in enumerate(things_list)
         ]
         
+        #  Draw adjustment sliders
+        self.sliders = {
+            
+            # Slider for brush size
+            'brush_size_slider': Slider((WIDTH - 200, 50, 150, 20), 0, 5, 0)
+        }
+        
         #  Assigning all buttons to a common location
         self.buttons = [
             *material_buttons, *fluid_buttons, *thing_buttons
-            ]
+        ]
+        
+        #  Draw all GUI sliders to the screen
+        for _, slider in self.sliders.items():
+            slider.draw()
         
         #  Draw all materials/fluids/things buttons on the gui area
         for button in self.buttons:
             button.draw()
-                
+       
+    # This handles checking for clicks in the game world or the game gui      
     def clicked(self, x, y, mouse_button):
             
         # Check if the click is within the grid area
@@ -174,19 +213,33 @@ class GameWorld:
             row = (y - self.top_offset) // self.grid_size
             col = x // self.grid_size
 
+            # Function to check if a cell is within the brush area
+            def is_within_brush(i, j):
+                return (
+                    abs(i - row) + abs(j - col) <= self.brush_size and  # Vertical diamond condition
+                    0 <= i < len(self.grid) and 0 <= j < len(self.grid[i])  # Within grid bounds
+                )
+
             # Check if it's a left click
-            if mouse_button == 1 and self.selected_item_left != None:
-                self.grid[row][col]['contains'] = self.selected_item_left
+            if mouse_button == 1 and self.selected_item_left is not None:
+                for i in range(len(self.grid)):
+                    for j in range(len(self.grid[i])):
+                        if is_within_brush(i, j):
+                            self.grid[i][j]['contains'] = self.selected_item_left
 
             # Check if it's a right click
-            elif mouse_button == 3 and self.selected_item_right != None:
-                self.grid[row][col]['contains'] = self.selected_item_right
+            elif mouse_button == 3 and self.selected_item_right is not None:
+                for i in range(len(self.grid)):
+                    for j in range(len(self.grid[i])):
+                        if is_within_brush(i, j):
+                            self.grid[i][j]['contains'] = self.selected_item_right
             
             else: 
                 pass
                 
         #  Check if the mouse is in the gui area
         elif self.top_offset >= y < HEIGHT:
+            
             for button in self.buttons:
                 if button.rect.collidepoint(x, y):
                     result = button.handle_click()
@@ -196,6 +249,12 @@ class GameWorld:
                         self.selected_item_right = result
                     else:
                         pass
+            
+            for slider_name, slider in self.sliders.items():
+                if slider.rect.collidepoint(x,y):
+                    result = slider.handle_click(x,y)
+                    if slider_name == 'brush_size_slider':
+                        self.brush_size = result
     
     # Where all game physics happens
     def update(self):
@@ -235,7 +294,7 @@ class GameWorld:
                     x, y = cell['pos']
                     pygame.draw.rect(window, cell['contains']['color'], (x, y, self.grid_size, self.grid_size))
       
-# Main Function
+# Main Function containing the main loop
 def main():
     splash_screen()
     current_state = "main_menu"  # Initial program state [main_menu, new_game, load_game, setting_menu, game_world, exit]
