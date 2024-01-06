@@ -15,6 +15,7 @@ WIDTH, HEIGHT = 1200, 800
 window = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("TeraSand")
 clock = pygame.time.Clock()
+default_simulation_speed = 120
 
 images_directory = r"C:\Users\Jacob\Desktop\GitHub Projects\TeraSand\img"
 menu_images = {
@@ -136,7 +137,8 @@ def settings_menu():
 class GameWorld:
     
     # This is the initialization for the GameWorld, builds all relevant elements
-    def __init__(self):
+    def __init__(self, simulation_speed):
+        self.simulation_speed = simulation_speed
         
         # Set background color
         window.fill((0, 0, 0))
@@ -188,7 +190,13 @@ class GameWorld:
         self.sliders = {
             
             # Slider for brush size
-            'brush_size_slider': Slider((WIDTH - 200, 50, 150, 20), 0, 5, 0)
+            'brush_size_slider': Slider((WIDTH - 200, 30, 150, 20), 0, 5, 0), 
+            
+            # Slider for gravity strength
+            'gravity_strength_slider': Slider((WIDTH - 200, 60, 150, 20), 1, self.simulation_speed, self.gravity['strength']), 
+            
+            # Slider for simulation speed
+            'simulation_speed_slider': Slider((WIDTH - 200, 90, 150, 20), 5, 300, self.simulation_speed)
         }
         
         #  Assigning all buttons to a common location
@@ -255,9 +263,14 @@ class GameWorld:
                     result = slider.handle_click(x,y)
                     if slider_name == 'brush_size_slider':
                         self.brush_size = result
+                    elif slider_name == 'gravity_strength_slider':
+                        self.gravity['strength'] = result
+                    elif slider_name == 'simulation_speed_slider':
+                        return {'simulation_speed': result}
     
     # Where all game physics happens
-    def update(self):
+    def update(self, simulation_speed):
+        self.simulation_speed = simulation_speed
         self.ticks += 1  # Increment the ticks counter, essentially our time kepper
 
         # Gravity handling for materials, happens every gravity['strength'] ticks
@@ -332,10 +345,11 @@ class GameWorld:
                     pygame.draw.rect(window, cell['contains']['color'], (x, y, self.grid_size, self.grid_size))
       
 # Main Function containing the main loop
-def main():
+def main(default_simulation_speed):
     splash_screen()
     current_state = "main_menu"  # Initial program state [main_menu, new_game, load_game, setting_menu, game_world, exit]
     game_state = "stopped"  # Initial game state when the program starts
+    simulation_speed = default_simulation_speed
     
     while True: # Main loop
         
@@ -358,10 +372,10 @@ def main():
             # If the game is just starting and the game world is currently not running
             if game_state == "stopped":
                 print("Starting new game")
-                objGameWorld = GameWorld()
+                objGameWorld = GameWorld(simulation_speed)
                 game_state = "running"
             else:
-                objGameWorld.update()
+                objGameWorld.update(simulation_speed)
             
             for event in pygame.event.get():
             
@@ -379,10 +393,14 @@ def main():
             # Checking for mouse presses
             mouse_buttons = pygame.mouse.get_pressed()
             if mouse_buttons[0] or mouse_buttons[2]:
+                result = None
                 if mouse_buttons[0]:
-                    objGameWorld.clicked(*(pygame.mouse.get_pos()), 1)
+                    result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 1)
                 else:
-                    objGameWorld.clicked(*(pygame.mouse.get_pos()), 3)
+                    result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 3)
+                if result is not None:
+                    if 'simulation_speed' in result:
+                        simulation_speed = result['simulation_speed']
 
         elif current_state == "exit":
             pygame.quit()
@@ -392,7 +410,7 @@ def main():
             current_state = returned_state
         
         pygame.display.flip()
-        clock.tick(120)
+        clock.tick(simulation_speed)
         
 if __name__ == "__main__":
-    main()
+    main(default_simulation_speed)
