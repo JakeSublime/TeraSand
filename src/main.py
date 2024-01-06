@@ -260,30 +260,67 @@ class GameWorld:
     def update(self):
         self.ticks += 1  # Increment the ticks counter
 
-        # Gravity handling for materials
+        # Gravity handling for materials, happens every gravity['strength'] ticks
         if self.ticks % self.gravity['strength'] == 0:
             
-            for row in reversed(range(len(self.grid) - 1)):
+            # We reverse the direction in which we read the rows so we start from the bottom of the screen, to assist in the illusion of gravity
+            for row in reversed(range(len(self.grid))):
+                
+                # Randomization of the columns in a row gives a more realistic feel to the falling objects
                 columns = list(range(len(self.grid[row])))
                 random.shuffle(columns)
                 for col in columns:
-                    if self.grid[row][col]['contains'] != None:
-                        if self.grid[row][col]['contains']['stability'] == 'loose':
+                    
+                    # This is the section of the physics engine that calculates the physics of 'loose' materials
+                    if self.grid[row][col]['contains'] != None and self.grid[row][col]['contains']['stability'] == 'loose':
                             
-                            # Check if the cell below is empty
+                        # This check is to ensure that when loose objects are about to path off the bottom of the screen, they are deleted
+                        if row + 1 < len(self.grid):
+                            
+                            # Check if the cell below is empty. And, if empty: 
                             if self.grid[row + 1][col]['contains'] == None:
-                                # Swap the current cell with the cell below
-                                self.grid[row][col]['contains'], self.grid[row + 1][col]['contains'] = self.grid[row + 1][col]['contains'], self.grid[row][col]['contains']
-                            
-                            # If the cell below is not empty, check diagonal positions
-                            elif self.grid[row + 1][col]['contains']['stability'] != 'stable':
-                                diagonal_direction = random.choice([-1, 1])  # Randomly choose -1 (left) or 1 (right)
                                 
-                                if col > 0 and self.grid[row + 1][col - diagonal_direction]['contains'] is None:
-                                    self.grid[row][col]['contains'], self.grid[row + 1][col - diagonal_direction]['contains'] = self.grid[row + 1][col - diagonal_direction]['contains'], self.grid[row][col]['contains']
-                                elif col < len(self.grid[row]) - 1 and self.grid[row + 1][col + diagonal_direction]['contains'] is None:
-                                    self.grid[row][col]['contains'], self.grid[row + 1][col + diagonal_direction]['contains'] = self.grid[row + 1][col + diagonal_direction]['contains'], self.grid[row][col]['contains']
-        
+                                # Swap empty grid 'contains' with current 'loose' object's grid's 'contains', simulating falling 1 grid
+                                self.grid[row][col]['contains'], self.grid[row + 1][col]['contains'] = self.grid[row + 1][col]['contains'], self.grid[row][col]['contains']
+                                continue
+                            
+                            # Else if the cell below is not empty, check if the cell is stable or not. If stable, stop moving. If not:
+                            elif self.grid[row + 1][col]['contains']['stability'] != 'stable':
+                                
+                                # Randomly choose -1 (left) or 1 (right)
+                                diagonal_direction = random.choice([-1, 1])
+                                
+                                # This check makes sure object is not against the left side of the screen, and delete it accordingly, if necessary
+                                if col == 0:
+                                    if self.grid[row + 1][col + 1] != None:
+                                        self.grid[row][col]['contains'] = None
+                                        continue
+                                    elif self.grid[row + 1][col + 1] == None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col + 1]['contains'] = self.grid[row + 1][col + 1]['contains'], self.grid[row][col]['contains']
+                                        continue
+                                
+                                # This check makes sure object is not against the right side of the screen, and delete it accordingly, if necessary
+                                elif col == len(self.grid[row]) - 1:
+                                    if self.grid[row + 1][col - 1] != None:
+                                        self.grid[row][col]['contains'] = None
+                                        continue
+                                    elif self.grid[row + 1][col - 1] == None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col - 1]['contains'] = self.grid[row + 1][col - 1]['contains'], self.grid[row][col]['contains']
+                                        continue
+                                    
+                                # And this is the final physics logic to handle random direction selection if an object is not against the edge of the screen
+                                else: 
+                                    if self.grid[row + 1][col - diagonal_direction]['contains'] is None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col - diagonal_direction]['contains'] = self.grid[row + 1][col - diagonal_direction]['contains'], self.grid[row][col]['contains']
+                                        continue
+                                    elif self.grid[row + 1][col + diagonal_direction]['contains'] is None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col + diagonal_direction]['contains'] = self.grid[row + 1][col + diagonal_direction]['contains'], self.grid[row][col]['contains']
+                                        continue
+                        
+                        # If there is not a grid below, delete object
+                        else: 
+                            self.grid[row][col]['contains'] = None
+                        
         #Redraw the new grid after all physics have happened
         for row in self.grid:
             for cell in row:
