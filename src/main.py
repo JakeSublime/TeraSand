@@ -99,6 +99,9 @@ def splash_screen():
 # Function to handle the main menu
 def main_menu():
     
+    # Draw Main Menu Image
+    window.blit(menu_images['main_menu_background_image'], (0, 0))
+    
     buttons = [
                 Button((WIDTH // 2 - 50, HEIGHT // 2 - 50, 100, 50), "New Game", (255, 255, 255), "new_game"),
                 Button((WIDTH // 2 - 50, HEIGHT // 2, 100, 50), "Load Game", (255, 255, 255), "load_game"),
@@ -113,6 +116,9 @@ def main_menu():
     
 # Function to display new game menu
 def new_game():
+    
+    # Draw Main Menu Image
+    window.blit(menu_images['main_menu_background_image'], (0, 0))
     
     buttons = [
         Button((WIDTH // 2 - 50, HEIGHT // 2 - 50, 100, 50), "Start Game", (255, 255, 255), "game_world"),
