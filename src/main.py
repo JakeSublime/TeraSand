@@ -258,7 +258,7 @@ class GameWorld:
     
     # Where all game physics happens
     def update(self):
-        self.ticks += 1  # Increment the ticks counter
+        self.ticks += 1  # Increment the ticks counter, essentially our time kepper
 
         # Gravity handling for materials, happens every gravity['strength'] ticks
         if self.ticks % self.gravity['strength'] == 0:
