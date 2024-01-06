@@ -233,7 +233,7 @@ class GameWorld:
             button.draw()
        
     # This handles checking for clicks in the game world or the game gui      
-    def clicked(self, x, y, mouse_button):
+    def clicked(self, x, y, mouse_button, user_events):
             
         # Check if the click is within the grid area
         if self.top_offset <= y < HEIGHT:
@@ -374,53 +374,56 @@ def main(default_simulation_speed):
     game_state = "stopped"  # Initial game state when the program starts
     simulation_speed = default_simulation_speed
     paused = False
-    pygame_events = []
-    prev_key_states = {}
-    prev_mouse_buttons = [0, 0, 0]
-    mouse_pos_cur = [0, 0]
-    mouse_pos_prev = [0, 0]
+    user_events = {
+        'pygame_events' : [],
+        'prev_key_states' : {},
+        'prev_mouse_buttons' : [0, 0, 0],
+        'mouse_pos_cur' : [0, 0],
+        'mouse_pos_prev' : [0, 0]
+    }
+    
     
     while True: # Main loop
         
         # This records all previous KB/M events for reference to debounce buttons and clicks, happens right before loading new event data. Also contains the pygame quit catch
-        for event in pygame_events:
+        for event in user_events['pygame_events']:
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
 
             # Checking for key presses
             elif event.type == pygame.KEYDOWN:
-                prev_key_states[event.key] = True
+                user_events['prev_key_states'][event.key] = True
 
             # Checking for key releases
             elif event.type == pygame.KEYUP:
-                prev_key_states[event.key] = False
+                user_events['prev_key_states'][event.key] = False
                 
             # Checking for mouse presses
             elif event.type == pygame.MOUSEBUTTONDOWN:
-                prev_mouse_buttons[event.button - 1] = True
+                user_events['prev_mouse_buttons'][event.button - 1] = True
 
             # Checking for mouse releases
             elif event.type == pygame.MOUSEBUTTONUP:
-                prev_mouse_buttons[event.button - 1] = False
+                user_events['prev_mouse_buttons'][event.button - 1] = False
         
         # Both statements are for recording the current information about the mouse and keyboard
-        pygame_events = pygame.event.get()
-        mouse_pos_cur = pygame.mouse.get_pos()
+        user_events['pygame_events'] = pygame.event.get()
+        user_events['mouse_pos_cur'] = pygame.mouse.get_pos()
         
         if current_state == "main_menu":
             buttons = main_menu()
-            for event in pygame_events:
-                if event.type == pygame.MOUSEBUTTONDOWN and not prev_mouse_buttons[event.button - 1]:
-                    result = button_click_detection(buttons, mouse_pos_cur)
+            for event in user_events['pygame_events']:
+                if event.type == pygame.MOUSEBUTTONDOWN and not user_events['prev_mouse_buttons'][event.button - 1]:
+                    result = button_click_detection(buttons, user_events['mouse_pos_cur'])
                     if result:
                         current_state = result
             
         elif current_state == "new_game":
             buttons = new_game()
-            for event in pygame_events:
-                if event.type == pygame.MOUSEBUTTONDOWN and not prev_mouse_buttons[event.button - 1]:
-                    result = button_click_detection(buttons, mouse_pos_cur)
+            for event in user_events['pygame_events']:
+                if event.type == pygame.MOUSEBUTTONDOWN and not user_events['prev_mouse_buttons'][event.button - 1]:
+                    result = button_click_detection(buttons, user_events['mouse_pos_cur'])
                     if result:
                         current_state = result
 
@@ -437,17 +440,17 @@ def main(default_simulation_speed):
                 
                 buttons = pause_menu()
                 
-                for event in pygame_events:
+                for event in user_events['pygame_events']:
                     
                     if event.type == pygame.KEYDOWN:
-                        if (event.key not in prev_key_states) or (not prev_key_states[event.key]):
+                        if (event.key not in user_events['prev_key_states']) or (not user_events['prev_key_states'][event.key]):
                         
                             if event.key == pygame.K_ESCAPE:
                                 paused = False
                         
-                    elif event.type == pygame.MOUSEBUTTONDOWN and not prev_mouse_buttons[event.button - 1]:
+                    elif event.type == pygame.MOUSEBUTTONDOWN and not user_events['prev_mouse_buttons'][event.button - 1]:
                         if event.button - 1 == 0 or event.button - 1 == 2:
-                            result = button_click_detection(buttons, mouse_pos_cur)
+                            result = button_click_detection(buttons, user_events['mouse_pos_cur'])
                             if result is not None:
                                 
                                 if result == 'quit':
@@ -469,24 +472,24 @@ def main(default_simulation_speed):
                 else:
                     objGameWorld.update(simulation_speed)
                 
-                for event in pygame_events:
+                for event in user_events['pygame_events']:
                         
                     # Checking for key presses
                     if event.type == pygame.KEYDOWN:
-                        if (event.key not in prev_key_states) or (not prev_key_states[event.key]):
+                        if (event.key not in user_events['prev_key_states']) or (not user_events['prev_key_states'][event.key]):
                         
                             if event.key == pygame.K_ESCAPE:
                                 print('detected esc while unpaused')
                                 paused = True
                     
                     # Checking for mouse presses
-                    elif event.type == pygame.MOUSEBUTTONDOWN and not prev_mouse_buttons[event.button - 1]:
+                    elif event.type == pygame.MOUSEBUTTONDOWN and not user_events['prev_mouse_buttons'][event.button - 1]:
                         
                         result = None
                         if event.button - 1 == 0:
-                            result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 0)
+                            result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 0, user_events)
                         elif event.button - 1 == 2:
-                            result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 2)
+                            result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 2, user_events)
                             
                         if result is not None:
                             if 'simulation_speed' in result:
@@ -496,7 +499,7 @@ def main(default_simulation_speed):
             pygame.quit()
             sys.exit()
             
-        mouse_pos_prev = mouse_pos_cur
+        user_events['mouse_pos_prev'] = user_events['mouse_pos_cur']
         
         pygame.display.flip()
         clock.tick(simulation_speed)
