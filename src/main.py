@@ -15,6 +15,7 @@ WIDTH, HEIGHT = 1200, 800
 window = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("TeraSand")
 clock = pygame.time.Clock()
+default_simulation_speed = 120
 
 images_directory = r"C:\Users\Jacob\Desktop\GitHub Projects\TeraSand\img"
 menu_images = {
@@ -136,7 +137,8 @@ def settings_menu():
 class GameWorld:
     
     # This is the initialization for the GameWorld, builds all relevant elements
-    def __init__(self):
+    def __init__(self, simulation_speed):
+        self.simulation_speed = simulation_speed
         
         # Set background color
         window.fill((0, 0, 0))
@@ -188,7 +190,13 @@ class GameWorld:
         self.sliders = {
             
             # Slider for brush size
-            'brush_size_slider': Slider((WIDTH - 200, 50, 150, 20), 0, 5, 0)
+            'brush_size_slider': Slider((WIDTH - 200, 30, 150, 20), 0, 5, 0), 
+            
+            # Slider for gravity strength
+            'gravity_strength_slider': Slider((WIDTH - 200, 60, 150, 20), 1, self.simulation_speed, self.gravity['strength']), 
+            
+            # Slider for simulation speed
+            'simulation_speed_slider': Slider((WIDTH - 200, 90, 150, 20), 5, 300, self.simulation_speed)
         }
         
         #  Assigning all buttons to a common location
@@ -255,35 +263,77 @@ class GameWorld:
                     result = slider.handle_click(x,y)
                     if slider_name == 'brush_size_slider':
                         self.brush_size = result
+                    elif slider_name == 'gravity_strength_slider':
+                        self.gravity['strength'] = result
+                    elif slider_name == 'simulation_speed_slider':
+                        return {'simulation_speed': result}
     
     # Where all game physics happens
-    def update(self):
-        self.ticks += 1  # Increment the ticks counter
+    def update(self, simulation_speed):
+        self.simulation_speed = simulation_speed
+        self.ticks += 1  # Increment the ticks counter, essentially our time kepper
 
-        # Gravity handling for materials
+        # Gravity handling for materials, happens every gravity['strength'] ticks
         if self.ticks % self.gravity['strength'] == 0:
             
-            for row in reversed(range(len(self.grid) - 1)):
+            # We reverse the direction in which we read the rows so we start from the bottom of the screen, to assist in the illusion of gravity
+            for row in reversed(range(len(self.grid))):
+                
+                # Randomization of the columns in a row gives a more realistic feel to the falling objects
                 columns = list(range(len(self.grid[row])))
                 random.shuffle(columns)
                 for col in columns:
-                    if self.grid[row][col]['contains'] != None:
-                        if self.grid[row][col]['contains']['stability'] == 'loose':
+                    
+                    # This is the section of the physics engine that calculates the physics of 'loose' materials
+                    if self.grid[row][col]['contains'] != None and self.grid[row][col]['contains']['stability'] == 'loose':
                             
-                            # Check if the cell below is empty
+                        # This check is to ensure that when loose objects are about to path off the bottom of the screen, they are deleted
+                        if row + 1 < len(self.grid):
+                            
+                            # Check if the cell below is empty. And, if empty: 
                             if self.grid[row + 1][col]['contains'] == None:
-                                # Swap the current cell with the cell below
-                                self.grid[row][col]['contains'], self.grid[row + 1][col]['contains'] = self.grid[row + 1][col]['contains'], self.grid[row][col]['contains']
-                            
-                            # If the cell below is not empty, check diagonal positions
-                            elif self.grid[row + 1][col]['contains']['stability'] != 'stable':
-                                diagonal_direction = random.choice([-1, 1])  # Randomly choose -1 (left) or 1 (right)
                                 
-                                if col > 0 and self.grid[row + 1][col - diagonal_direction]['contains'] is None:
-                                    self.grid[row][col]['contains'], self.grid[row + 1][col - diagonal_direction]['contains'] = self.grid[row + 1][col - diagonal_direction]['contains'], self.grid[row][col]['contains']
-                                elif col < len(self.grid[row]) - 1 and self.grid[row + 1][col + diagonal_direction]['contains'] is None:
-                                    self.grid[row][col]['contains'], self.grid[row + 1][col + diagonal_direction]['contains'] = self.grid[row + 1][col + diagonal_direction]['contains'], self.grid[row][col]['contains']
-        
+                                # Swap empty grid 'contains' with current 'loose' object's grid's 'contains', simulating falling 1 grid
+                                self.grid[row][col]['contains'], self.grid[row + 1][col]['contains'] = self.grid[row + 1][col]['contains'], self.grid[row][col]['contains']
+                                continue
+                            
+                            # Else if the cell below is not empty, check if the cell is stable or not. If stable, stop moving. If not:
+                            elif self.grid[row + 1][col]['contains']['stability'] != 'stable':
+                                
+                                # Randomly choose -1 (left) or 1 (right)
+                                diagonal_direction = random.choice([-1, 1])
+                                
+                                # This check makes sure object is not against the left side of the screen, and delete it accordingly, if necessary
+                                if col == 0:
+                                    if self.grid[row + 1][col + 1] != None:
+                                        self.grid[row][col]['contains'] = None
+                                        continue
+                                    elif self.grid[row + 1][col + 1] == None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col + 1]['contains'] = self.grid[row + 1][col + 1]['contains'], self.grid[row][col]['contains']
+                                        continue
+                                
+                                # This check makes sure object is not against the right side of the screen, and delete it accordingly, if necessary
+                                elif col == len(self.grid[row]) - 1:
+                                    if self.grid[row + 1][col - 1] != None:
+                                        self.grid[row][col]['contains'] = None
+                                        continue
+                                    elif self.grid[row + 1][col - 1] == None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col - 1]['contains'] = self.grid[row + 1][col - 1]['contains'], self.grid[row][col]['contains']
+                                        continue
+                                    
+                                # And this is the final physics logic to handle random direction selection if an object is not against the edge of the screen
+                                else: 
+                                    if self.grid[row + 1][col - diagonal_direction]['contains'] is None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col - diagonal_direction]['contains'] = self.grid[row + 1][col - diagonal_direction]['contains'], self.grid[row][col]['contains']
+                                        continue
+                                    elif self.grid[row + 1][col + diagonal_direction]['contains'] is None:
+                                        self.grid[row][col]['contains'], self.grid[row + 1][col + diagonal_direction]['contains'] = self.grid[row + 1][col + diagonal_direction]['contains'], self.grid[row][col]['contains']
+                                        continue
+                        
+                        # If there is not a grid below, delete object
+                        else: 
+                            self.grid[row][col]['contains'] = None
+                        
         #Redraw the new grid after all physics have happened
         for row in self.grid:
             for cell in row:
@@ -295,10 +345,11 @@ class GameWorld:
                     pygame.draw.rect(window, cell['contains']['color'], (x, y, self.grid_size, self.grid_size))
       
 # Main Function containing the main loop
-def main():
+def main(default_simulation_speed):
     splash_screen()
     current_state = "main_menu"  # Initial program state [main_menu, new_game, load_game, setting_menu, game_world, exit]
     game_state = "stopped"  # Initial game state when the program starts
+    simulation_speed = default_simulation_speed
     
     while True: # Main loop
         
@@ -321,10 +372,10 @@ def main():
             # If the game is just starting and the game world is currently not running
             if game_state == "stopped":
                 print("Starting new game")
-                objGameWorld = GameWorld()
+                objGameWorld = GameWorld(simulation_speed)
                 game_state = "running"
             else:
-                objGameWorld.update()
+                objGameWorld.update(simulation_speed)
             
             for event in pygame.event.get():
             
@@ -342,10 +393,14 @@ def main():
             # Checking for mouse presses
             mouse_buttons = pygame.mouse.get_pressed()
             if mouse_buttons[0] or mouse_buttons[2]:
+                result = None
                 if mouse_buttons[0]:
-                    objGameWorld.clicked(*(pygame.mouse.get_pos()), 1)
+                    result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 1)
                 else:
-                    objGameWorld.clicked(*(pygame.mouse.get_pos()), 3)
+                    result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 3)
+                if result is not None:
+                    if 'simulation_speed' in result:
+                        simulation_speed = result['simulation_speed']
 
         elif current_state == "exit":
             pygame.quit()
@@ -355,7 +410,7 @@ def main():
             current_state = returned_state
         
         pygame.display.flip()
-        clock.tick(120)
+        clock.tick(simulation_speed)
         
 if __name__ == "__main__":
-    main()
+    main(default_simulation_speed)
