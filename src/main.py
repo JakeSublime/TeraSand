@@ -7,10 +7,8 @@ from materials import materials_list
 from fluids import fluids_list
 from things import things_list
 
-# Initialize Pygame
 pygame.init()
 
-# Set up window dimensions
 WIDTH, HEIGHT = 1200, 800
 window = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("TeraSand")
@@ -81,7 +79,7 @@ def button_click_detection(buttons, mouse_pos_cur):
 
     return None
 
-# Function to display splash screen
+# Function to display the splash screen
 def splash_screen():
     
     # Draw splash screen image
@@ -114,7 +112,7 @@ def main_menu():
         
     return buttons
     
-# Function to display new game menu
+# Function to display the new game menu
 def new_game():
     
     # Draw Main Menu Image
@@ -130,12 +128,12 @@ def new_game():
     
     return buttons
 
-# Function to display load game menu
+# Function to display the load game menu
 def load_game():
     print("Load Game Clicked")
     return "main_menu"
 
-# Function to display settings menu
+# Function to display the settings menu
 def settings_menu():
     print("Settings Clicked")
     return "main_menu"
@@ -236,7 +234,7 @@ class GameWorld:
     # This handles checking for user events in the game world or the game gui      
     def user_event(self):
             
-        #  Check if the mouse is in the gui area
+        #  Check if the click is in the gui area
         if self.top_offset >= self.user_events['mouse_pos'][1]:
             
             for button in self.buttons:
@@ -420,7 +418,7 @@ def main(default_simulation_speed):
                 elif user_events['mouse_buttons'][mouse_button] == 'hold':
                     user_events['mouse_buttons'][mouse_button] = 'up'
             
-        # This checks for any keys that were previously in the 'down' or 'up' positions, and changes them to 'hold' or False respectively
+        # This checks for any KB keys that were previously in the 'down' or 'up' positions, and changes them to 'hold' or False respectively
         for kb_key in user_events['key_states']:
             
             # If a key is being held down
@@ -446,6 +444,8 @@ def main(default_simulation_speed):
                 elif event.type == pygame.KEYUP and user_events['key_states'][kb_key] == 'hold':
                     user_events['key_states'][kb_key] = 'up'
         
+        
+        # The code that handles the main menu screen
         if current_state == "main_menu":
             buttons = main_menu()
             for mouse_button in user_events['mouse_buttons']:
@@ -454,6 +454,7 @@ def main(default_simulation_speed):
                     if result:
                         current_state = result
             
+        # The code that handles the new game screen
         elif current_state == "new_game":
             buttons = new_game()
             for mouse_button in user_events['mouse_buttons']:
@@ -462,12 +463,15 @@ def main(default_simulation_speed):
                     if result:
                         current_state = result
 
+        # The code that handles the load game screen
         elif current_state == "load_game":
             current_state = load_game()
 
+        # The code that handles the settings screen
         elif current_state == "settings_menu":
             current_state = settings_menu()
 
+        # This is the code that handles the GameWorld object and oversees everything that is the actual game
         elif current_state == "game_world":
             
             # This is the in game pause menu, the game stops when you press escape
@@ -532,6 +536,7 @@ def main(default_simulation_speed):
                             if 'simulation_speed' in result:
                                 simulation_speed = result['simulation_speed']
 
+        # This simply catches if you press the exit button from the main menu
         elif current_state == "exit":
             pygame.quit()
             sys.exit()
