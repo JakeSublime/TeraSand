@@ -280,6 +280,7 @@ class GameWorld:
                     0 <= i < len(self.grid) and 0 <= j < len(self.grid[i])  # Within grid bounds
                 )
 
+            # This checks if dragging can happen, setting self.game_click[mouseButton] to true if it took place within the game world
             for i, mouse_button in enumerate(self.user_events['mouse_buttons']):
                 if mouse_button == 'down':
                     self.game_click[i] = True
