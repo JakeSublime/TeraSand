@@ -7,10 +7,8 @@ from materials import materials_list
 from fluids import fluids_list
 from things import things_list
 
-# Initialize Pygame
 pygame.init()
 
-# Set up window dimensions
 WIDTH, HEIGHT = 1200, 800
 window = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("TeraSand")
@@ -28,7 +26,7 @@ menu_images = {
 # This button class handles the construction of buttons
 class Button:
     
-    def __init__(self, button_rect, button_text=None, button_text_color=None, button_action=None, button_color=(150,150,150)):
+    def __init__(self, button_rect, button_text=None, button_text_color=(120,120,120), button_action=None, button_color=(60,60,60)):
         self.rect = pygame.Rect(button_rect)
         self.text = button_text
         self.text_color = button_text_color
@@ -71,26 +69,17 @@ class Slider:
         self.draw()
         return self.value
 
-# Chooses what menu to display based on button press
-def show_menu(buttons):
-    window.blit(menu_images['main_menu_background_image'], (0, 0))
+# Detects if there is a click to any buttons sent to the function
+def button_click_detection(buttons, mouse_pos_cur):
 
     for button in buttons:
-        button.draw()
-
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            pygame.quit()
-            sys.exit()
-
-        elif event.type == pygame.MOUSEBUTTONDOWN:
-            for button in buttons:
-                if button.rect.collidepoint(event.pos):
-                    return button.handle_click()
+        if button.rect.collidepoint(mouse_pos_cur):
+            handle_click = button.handle_click()
+            return handle_click
 
     return None
 
-# Function to display splash screen
+# Function to display the splash screen
 def splash_screen():
     
     # Draw splash screen image
@@ -107,38 +96,68 @@ def splash_screen():
 
 # Function to handle the main menu
 def main_menu():
+    
+    # Draw Main Menu Image
+    window.blit(menu_images['main_menu_background_image'], (0, 0))
+    
     buttons = [
                 Button((WIDTH // 2 - 50, HEIGHT // 2 - 50, 100, 50), "New Game", (255, 255, 255), "new_game"),
                 Button((WIDTH // 2 - 50, HEIGHT // 2, 100, 50), "Load Game", (255, 255, 255), "load_game"),
                 Button((WIDTH // 2 - 50, HEIGHT // 2 + 50, 100, 50), "Settings", (255, 255, 255), "settings_menu"),
                 Button((WIDTH // 2 - 50, HEIGHT // 2 + 100, 100, 50), "Exit", (255, 255, 255), "exit")
             ]
-    return show_menu(buttons)
     
-# Function to display new game menu
+    for button in buttons:
+        button.draw()
+        
+    return buttons
+    
+# Function to display the new game menu
 def new_game():
+    
+    # Draw Main Menu Image
+    window.blit(menu_images['main_menu_background_image'], (0, 0))
+    
     buttons = [
         Button((WIDTH // 2 - 50, HEIGHT // 2 - 50, 100, 50), "Start Game", (255, 255, 255), "game_world"),
         Button((WIDTH // 2 - 50, HEIGHT // 2, 100, 50), "Back", (255, 255, 255), "main_menu")
     ]
-    return show_menu(buttons)
     
-# Function to display load game menu
+    for button in buttons:
+        button.draw()
+    
+    return buttons
+
+# Function to display the load game menu
 def load_game():
     print("Load Game Clicked")
     return "main_menu"
 
-# Function to display settings menu
+# Function to display the settings menu
 def settings_menu():
     print("Settings Clicked")
     return "main_menu"
+
+# The pause menu
+def pause_menu():
+    
+    buttons = [
+            Button((WIDTH//2 - 25, HEIGHT//2 - 15, 50, 20), "Return", button_action='return'),
+            Button((WIDTH//2 - 25, HEIGHT//2 + 15, 50, 20), "Quit", button_action='quit')
+    ]
+
+    for button in buttons:
+        button.draw()
+        
+    return buttons
 
 # The Game World Object
 class GameWorld:
     
     # This is the initialization for the GameWorld, builds all relevant elements
-    def __init__(self, simulation_speed):
+    def __init__(self, simulation_speed, user_events):
         self.simulation_speed = simulation_speed
+        self.user_events = user_events
         
         # Set background color
         window.fill((0, 0, 0))
@@ -152,6 +171,8 @@ class GameWorld:
         self.selected_item_left = None
         self.selected_item_right = None
         self.brush_size = 0
+        
+        self.game_click = [False, False, False] # This is a variable that carries over to check if the game world window was last clicked on to prevent accidental dragging of objects (namely from the pause menu)
         
         # This is to keep track of game time, to perform certain actions based on time passed
         self.ticks = 0
@@ -212,14 +233,45 @@ class GameWorld:
         for button in self.buttons:
             button.draw()
        
-    # This handles checking for clicks in the game world or the game gui      
-    def clicked(self, x, y, mouse_button):
+    # This handles checking for user events in the game world or the game gui      
+    def user_event(self):
             
+        #  Check if the click is in the gui area
+        if self.top_offset >= self.user_events['mouse_pos'][1]:
+            
+            # This handles user interaction with the gui buttons
+            for button in self.buttons:
+                if button.rect.collidepoint(self.user_events['mouse_pos']):
+                    for mouse_button in self.user_events['mouse_buttons']:
+                        if mouse_button == 'down':
+                            result = button.handle_click()
+                            if self.user_events['mouse_buttons'][0] == 'down':
+                                print('left mouse selected: ', result)
+                                self.selected_item_left = result
+                            elif self.user_events['mouse_buttons'][2] == 'down':
+                                print('right mouse selected: ', result)
+                                self.selected_item_right = result
+                            else:
+                                pass
+            
+            # This handles the user interaction with the gui sliders
+            for slider_name, slider in self.sliders.items():
+                if slider.rect.collidepoint(self.user_events['mouse_pos']):
+                    for mouse_button in self.user_events['mouse_buttons']:
+                        if mouse_button == 'down':
+                            result = slider.handle_click(*(self.user_events['mouse_pos']))
+                            if slider_name == 'brush_size_slider':
+                                self.brush_size = result
+                            elif slider_name == 'gravity_strength_slider':
+                                self.gravity['strength'] = result
+                            elif slider_name == 'simulation_speed_slider':
+                                return {'simulation_speed': result}
+        
         # Check if the click is within the grid area
-        if self.top_offset <= y < HEIGHT:
+        elif self.top_offset < self.user_events['mouse_pos'][1]:
             
-            row = (y - self.top_offset) // self.grid_size
-            col = x // self.grid_size
+            row = (self.user_events['mouse_pos'][1] - self.top_offset) // self.grid_size
+            col = self.user_events['mouse_pos'][0] // self.grid_size
 
             # Function to check if a cell is within the brush area
             def is_within_brush(i, j):
@@ -228,45 +280,31 @@ class GameWorld:
                     0 <= i < len(self.grid) and 0 <= j < len(self.grid[i])  # Within grid bounds
                 )
 
+            # This checks if dragging can happen, setting self.game_click[mouseButton] to true if it took place within the game world
+            for i, mouse_button in enumerate(self.user_events['mouse_buttons']):
+                if mouse_button == 'down':
+                    self.game_click[i] = True
+                elif not mouse_button or mouse_button == 'up':
+                    self.game_click[i] = False
+            
             # Check if it's a left click
-            if mouse_button == 1 and self.selected_item_left is not None:
-                for i in range(len(self.grid)):
-                    for j in range(len(self.grid[i])):
-                        if is_within_brush(i, j):
-                            self.grid[i][j]['contains'] = self.selected_item_left
+            if self.user_events['mouse_buttons'][0] == 'down' or self.user_events['mouse_buttons'][0] == 'hold' and self.game_click[0]:
+                if self.selected_item_left is not None:
+                    for i in range(len(self.grid)):
+                        for j in range(len(self.grid[i])):
+                            if is_within_brush(i, j):
+                                self.grid[i][j]['contains'] = self.selected_item_left
 
             # Check if it's a right click
-            elif mouse_button == 3 and self.selected_item_right is not None:
-                for i in range(len(self.grid)):
-                    for j in range(len(self.grid[i])):
-                        if is_within_brush(i, j):
-                            self.grid[i][j]['contains'] = self.selected_item_right
+            elif self.user_events['mouse_buttons'][2] == 'down' or self.user_events['mouse_buttons'][2] == 'hold' and self.game_click[2]:
+                if self.selected_item_right is not None:
+                    for i in range(len(self.grid)):
+                        for j in range(len(self.grid[i])):
+                            if is_within_brush(i, j):
+                                self.grid[i][j]['contains'] = self.selected_item_right
             
             else: 
                 pass
-                
-        #  Check if the mouse is in the gui area
-        elif self.top_offset >= y < HEIGHT:
-            
-            for button in self.buttons:
-                if button.rect.collidepoint(x, y):
-                    result = button.handle_click()
-                    if mouse_button == 1:
-                        self.selected_item_left = result
-                    elif mouse_button == 3:
-                        self.selected_item_right = result
-                    else:
-                        pass
-            
-            for slider_name, slider in self.sliders.items():
-                if slider.rect.collidepoint(x,y):
-                    result = slider.handle_click(x,y)
-                    if slider_name == 'brush_size_slider':
-                        self.brush_size = result
-                    elif slider_name == 'gravity_strength_slider':
-                        self.gravity['strength'] = result
-                    elif slider_name == 'simulation_speed_slider':
-                        return {'simulation_speed': result}
     
     # Where all game physics happens
     def update(self, simulation_speed):
@@ -346,69 +384,182 @@ class GameWorld:
       
 # Main Function containing the main loop
 def main(default_simulation_speed):
+    
+    # Run that juicy spash screen
     splash_screen()
+    
     current_state = "main_menu"  # Initial program state [main_menu, new_game, load_game, setting_menu, game_world, exit]
     game_state = "stopped"  # Initial game state when the program starts
     simulation_speed = default_simulation_speed
+    paused = False
+    
+    user_events = {
+        'pygame_events' : [],
+        'key_states' : {},
+        'mouse_buttons' : [False, False, False],
+        'mouse_pos' : [0, 0]
+    }
     
     while True: # Main loop
         
-        returned_state = current_state
-        
-        if current_state == "main_menu":
-            returned_state = main_menu()
-            
-        elif current_state == "new_game":
-            returned_state = new_game()
-
-        elif current_state == "load_game":
-            returned_state = load_game()
-
-        elif current_state == "settings_menu":
-            returned_state = settings_menu()
-
-        elif current_state == "game_world":
-            
-            # If the game is just starting and the game world is currently not running
-            if game_state == "stopped":
-                print("Starting new game")
-                objGameWorld = GameWorld(simulation_speed)
-                game_state = "running"
-            else:
-                objGameWorld.update(simulation_speed)
-            
-            for event in pygame.event.get():
-            
+        # Catch quitting the game first and foremost
+        for event in user_events['pygame_events']:
                 if event.type == pygame.QUIT:
                     pygame.quit()
                     sys.exit()
-                    
-                # Checking for key presses
-                elif event.type == pygame.KEYDOWN:
-                    
-                    if event.key == pygame.K_ESCAPE:
-                        returned_state = "main_menu"
-                        game_state = "stopped"
+        
+        # Statements for recording the current information about the mouse and keyboard
+        user_events['pygame_events'] = pygame.event.get()
+        user_events['mouse_pos'] = pygame.mouse.get_pos()
+               
+        # This checks for any mouse buttons that were previously in the 'down' or 'up' positions, and changes them to 'hold' or False respectively
+        for i, mouse_button in enumerate(user_events['mouse_buttons']):
+            
+            # If a mouse button is being held down
+            if user_events['mouse_buttons'][i] == 'down':
+                user_events['mouse_buttons'][i] = 'hold'
                 
-            # Checking for mouse presses
-            mouse_buttons = pygame.mouse.get_pressed()
-            if mouse_buttons[0] or mouse_buttons[2]:
-                result = None
-                if mouse_buttons[0]:
-                    result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 1)
-                else:
-                    result = objGameWorld.clicked(*(pygame.mouse.get_pos()), 3)
-                if result is not None:
-                    if 'simulation_speed' in result:
-                        simulation_speed = result['simulation_speed']
+            # And this clears the button
+            elif user_events['mouse_buttons'][i] == 'up':
+                user_events['mouse_buttons'][i] = False
+               
+        # This records all mouse button press and release events
+        for event in user_events['pygame_events']:
+            
+            if event.type == pygame.MOUSEBUTTONDOWN or event.type == pygame.MOUSEBUTTONUP:
+                mouse_button = event.button - 1
+            
+                # If a mouse button has been freshly pressed
+                if user_events['mouse_buttons'][mouse_button] == False:
+                    user_events['mouse_buttons'][mouse_button] = 'down'
+                
+                # If a mouse button has been freshly un-pressed
+                elif user_events['mouse_buttons'][mouse_button] == 'hold':
+                    user_events['mouse_buttons'][mouse_button] = 'up'
+            
+        # This checks for any KB keys that were previously in the 'down' or 'up' positions, and changes them to 'hold' or False respectively
+        for kb_key in user_events['key_states']:
+            
+            # If a key is being held down
+            if user_events['key_states'][kb_key] == 'down':
+                user_events['key_states'][kb_key] = 'hold'
+            
+            # And this clears the key
+            elif user_events['key_states'][kb_key] == 'up':
+                user_events['key_states'][kb_key] = False
+        
+        # This records all KB press and release events
+        for event in user_events['pygame_events']:
+            
+            if event.type == pygame.KEYDOWN or event.type == pygame.KEYUP:
+                kb_key_code = pygame.key.name(event.key)
+                kb_key = pygame.key.key_code(kb_key_code)
 
+                # If a key has been freshly pressed
+                if event.type == pygame.KEYDOWN and kb_key not in user_events['key_states'] or event.type == pygame.KEYDOWN and not user_events['key_states'][kb_key]:
+                    user_events['key_states'][kb_key] = 'down'
+
+                # If a key has been freshly un-pressed
+                elif event.type == pygame.KEYUP and user_events['key_states'][kb_key] == 'hold':
+                    user_events['key_states'][kb_key] = 'up'
+        
+        
+        # The code that handles the main menu screen
+        if current_state == "main_menu":
+            buttons = main_menu()
+            for mouse_button in user_events['mouse_buttons']:
+                if mouse_button == 'down':
+                    result = button_click_detection(buttons, user_events['mouse_pos'])
+                    if result:
+                        current_state = result
+            
+        # The code that handles the new game screen
+        elif current_state == "new_game":
+            buttons = new_game()
+            for mouse_button in user_events['mouse_buttons']:
+                if mouse_button == 'down':
+                    result = button_click_detection(buttons, user_events['mouse_pos'])
+                    if result:
+                        current_state = result
+
+        # The code that handles the load game screen
+        elif current_state == "load_game":
+            current_state = load_game()
+
+        # The code that handles the settings screen
+        elif current_state == "settings_menu":
+            current_state = settings_menu()
+
+        # This is the code that handles the GameWorld object and oversees everything that is the actual game
+        elif current_state == "game_world":
+            
+            # This is the in game pause menu, the game stops when you press escape
+            if paused:
+                
+                buttons = pause_menu()
+                
+                # This handles KB key presses while the game world is paused
+                for kb_key in user_events['key_states']:
+                    
+                    if pygame.K_ESCAPE in user_events['key_states']: 
+                        
+                        if user_events['key_states'][kb_key] == 'down':
+                            paused = False
+                        
+                # This handles mouse button presses while the game world is paused
+                for mouse_button in user_events['mouse_buttons']:
+                    
+                    if mouse_button == 'down':
+                        result = button_click_detection(buttons, user_events['mouse_pos'])
+                        if result is not None:
+                            
+                            if result == 'quit':
+                                current_state = "main_menu"
+                                game_state = "stopped"
+                                paused = False
+                            
+                            elif result == 'return':
+                                paused = False
+            
+            # The game runs here while not paused via escape key
+            elif not paused:
+                
+                # If the game is just starting and the game world is currently not running
+                if game_state == "stopped":
+                    print("Starting new game")
+                    objGameWorld = GameWorld(simulation_speed, user_events)
+                    game_state = "running"
+                else:
+                    objGameWorld.update(simulation_speed)
+                
+                # This handles KB key presses while the game world is unpaused
+                for kb_key in user_events['key_states']:
+                    
+                    if pygame.K_ESCAPE in user_events['key_states']: 
+                        
+                        if user_events['key_states'][kb_key] == 'down':
+                            paused = True
+                            
+                    # If key is not esc key, send event to gameworld
+                    else:
+                        result = objGameWorld.user_event() 
+                        if result is not None:
+                            if 'simulation_speed' in result:
+                                simulation_speed = result['simulation_speed']
+                
+                # This handles mouse button presses while the game is unpaused
+                for mouse_button in user_events['mouse_buttons']:
+                    if mouse_button:
+                        result = objGameWorld.user_event() 
+                        if result is not None:
+                            if 'simulation_speed' in result:
+                                simulation_speed = result['simulation_speed']
+
+        # This simply catches if you press the exit button from the main menu
         elif current_state == "exit":
             pygame.quit()
             sys.exit()
-            
-        if returned_state is not None:
-            current_state = returned_state
-        
+           
         pygame.display.flip()
         clock.tick(simulation_speed)
         
