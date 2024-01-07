@@ -172,6 +172,8 @@ class GameWorld:
         self.selected_item_right = None
         self.brush_size = 0
         
+        self.game_click = [False, False, False] # This is a variable that carries over to check if the game world window was last clicked on to prevent accidental dragging of objects (namely from the pause menu)
+        
         # This is to keep track of game time, to perform certain actions based on time passed
         self.ticks = 0
         
@@ -237,25 +239,33 @@ class GameWorld:
         #  Check if the click is in the gui area
         if self.top_offset >= self.user_events['mouse_pos'][1]:
             
+            # This handles user interaction with the gui buttons
             for button in self.buttons:
                 if button.rect.collidepoint(self.user_events['mouse_pos']):
-                    result = button.handle_click()
-                    if self.user_events['mouse_buttons'][0] == 'down':
-                        self.selected_item_left = result
-                    elif self.user_events['mouse_buttons'][2] == 'down':
-                        self.selected_item_right = result
-                    else:
-                        pass
+                    for mouse_button in self.user_events['mouse_buttons']:
+                        if mouse_button == 'down':
+                            result = button.handle_click()
+                            if self.user_events['mouse_buttons'][0] == 'down':
+                                print('left mouse selected: ', result)
+                                self.selected_item_left = result
+                            elif self.user_events['mouse_buttons'][2] == 'down':
+                                print('right mouse selected: ', result)
+                                self.selected_item_right = result
+                            else:
+                                pass
             
+            # This handles the user interaction with the gui sliders
             for slider_name, slider in self.sliders.items():
                 if slider.rect.collidepoint(self.user_events['mouse_pos']):
-                    result = slider.handle_click(*(self.user_events['mouse_pos']))
-                    if slider_name == 'brush_size_slider':
-                        self.brush_size = result
-                    elif slider_name == 'gravity_strength_slider':
-                        self.gravity['strength'] = result
-                    elif slider_name == 'simulation_speed_slider':
-                        return {'simulation_speed': result}
+                    for mouse_button in self.user_events['mouse_buttons']:
+                        if mouse_button == 'down':
+                            result = slider.handle_click(*(self.user_events['mouse_pos']))
+                            if slider_name == 'brush_size_slider':
+                                self.brush_size = result
+                            elif slider_name == 'gravity_strength_slider':
+                                self.gravity['strength'] = result
+                            elif slider_name == 'simulation_speed_slider':
+                                return {'simulation_speed': result}
         
         # Check if the click is within the grid area
         elif self.top_offset < self.user_events['mouse_pos'][1]:
@@ -270,19 +280,27 @@ class GameWorld:
                     0 <= i < len(self.grid) and 0 <= j < len(self.grid[i])  # Within grid bounds
                 )
 
+            for i, mouse_button in enumerate(self.user_events['mouse_buttons']):
+                if mouse_button == 'down':
+                    self.game_click[i] = True
+                elif not mouse_button or mouse_button == 'up':
+                    self.game_click[i] = False
+            
             # Check if it's a left click
-            if self.user_events['mouse_buttons'][0] == 'down' and self.selected_item_left is not None:
-                for i in range(len(self.grid)):
-                    for j in range(len(self.grid[i])):
-                        if is_within_brush(i, j):
-                            self.grid[i][j]['contains'] = self.selected_item_left
+            if self.user_events['mouse_buttons'][0] == 'down' or self.user_events['mouse_buttons'][0] == 'hold' and self.game_click[0]:
+                if self.selected_item_left is not None:
+                    for i in range(len(self.grid)):
+                        for j in range(len(self.grid[i])):
+                            if is_within_brush(i, j):
+                                self.grid[i][j]['contains'] = self.selected_item_left
 
             # Check if it's a right click
-            elif self.user_events['mouse_buttons'][2] == 'down' and self.selected_item_right is not None:
-                for i in range(len(self.grid)):
-                    for j in range(len(self.grid[i])):
-                        if is_within_brush(i, j):
-                            self.grid[i][j]['contains'] = self.selected_item_right
+            elif self.user_events['mouse_buttons'][2] == 'down' or self.user_events['mouse_buttons'][2] == 'hold' and self.game_click[2]:
+                if self.selected_item_right is not None:
+                    for i in range(len(self.grid)):
+                        for j in range(len(self.grid[i])):
+                            if is_within_brush(i, j):
+                                self.grid[i][j]['contains'] = self.selected_item_right
             
             else: 
                 pass
